@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #111; }
+        .info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            font-family: Arial, sans-serif;
+            background: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: white;
+            font-family: Arial, sans-serif;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 5px;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .controls kbd {
+            background: #333;
+            border-radius: 3px;
+            padding: 2px 6px;
+            color: #ff0;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h3>Управление:</h3>
+        <p><kbd>1</kbd> - вращать кубики (индивидуально)</p>
+        <p><kbd>2</kbd> - вращать пьедестал (локально)</p>
+        <p><kbd>3</kbd> - вращать всю сцену (глобально)</p>
+        <p><kbd>Shift + 1/2/3</kbd> - вращение в обратную сторону</p>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111111);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(4, 3, 6);
+        camera.lookAt(1.5, 1, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(2, 5, 3);
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0x404040));
+
+        // Создаем канвас с текстурами для номеров
+        function createNumberTexture(number, color) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            
+            // Фон (полупрозрачный)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Обводка
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+            
+            // Номер
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'Bold 48px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(number.toString(), canvas.width/2, canvas.height/2);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        const centerMarker = new THREE.Mesh(
+            new THREE.SphereGeometry(0.1, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        centerMarker.position.y = 0.1;
+        scene.add(centerMarker);
+
+        const podiumGroup = new THREE.Group();
+        podiumGroup.position.set(2, 0, 1.2);
+
+        const s = 0.8;
+        
+        function createCube(color, x, y, z, number) {
+            const geo = new THREE.BoxGeometry(s, s, s);
+            
+            // Материалы для каждой грани
+            const materials = [
+                new THREE.MeshStandardMaterial({ color: color }), // правая
+                new THREE.MeshStandardMaterial({ color: color }), // левая
+                new THREE.MeshStandardMaterial({ color: color }), // верхняя
+                new THREE.MeshStandardMaterial({ color: color }), // нижняя
+                new THREE.MeshStandardMaterial({ color: color }), // передняя
+                new THREE.MeshStandardMaterial({ color: color })  // задняя
+            ];
+            
+            // Создаем текстуру с номером
+            const numberTexture = createNumberTexture(number, color);
+            
+            // Заменяем материал передней грани на материал с текстурой
+            materials[4] = new THREE.MeshStandardMaterial({ 
+                map: numberTexture,
+                color: 0xffffff // белый цвет для правильного отображения текстуры
+            });
+            
+            const cube = new THREE.Mesh(geo, materials);
+            cube.position.set(x, y, z);
+            return cube;
+        }
+
+        const cubes = [];
+
+        // Создаем кубики с номерами (1 - золото, 2 - серебро, 3 - бронза)
+        const gold = createCube(0xffd700, 0, s/2, 0, 1);
+        podiumGroup.add(gold);
+        cubes.push(gold);
+        
+        const yellow = createCube(0xffff00, 0, s/2 + s, 0, 1);
+        podiumGroup.add(yellow);
+        cubes.push(yellow);
+
+        const silver = createCube(0xc0c0c0, -1, s/2, 0, 2);
+        podiumGroup.add(silver);
+        cubes.push(silver);
+        
+        const bronze = createCube(0xcd7f32, 1, s/2, 0, 3);
+        podiumGroup.add(bronze);
+        cubes.push(bronze);
+
+        scene.add(podiumGroup);
+
+        const rootGroup = new THREE.Group();
+        scene.remove(podiumGroup);
+        rootGroup.add(podiumGroup);
+        scene.add(rootGroup);
+
+        let angleInd = 0;
+        let angleLoc = 0;
+        let angleGlob = 0;
+
+        window.addEventListener('keydown', (e) => {
+            const step = 0.3;
+            
+            // Проверяем нажат ли Shift для обратного направления
+            const direction = e.shiftKey ? -step : step;
+            
+            switch(e.key) {
+                case '1':
+                    angleInd += direction;
+                    cubes.forEach(cube => cube.rotation.y = angleInd);
+                    break;
+                case '2':
+                    angleLoc += direction;
+                    podiumGroup.rotation.y = angleLoc;
+                    break;
+                case '3':
+                    angleGlob += direction;
+                    rootGroup.rotation.y = angleGlob;
+                    break;
+            }
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
