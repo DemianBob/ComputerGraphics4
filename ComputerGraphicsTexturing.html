@@ -2,205 +2,769 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Computer Graphics - Advanced Texturing with 3D Models</title>
     <style>
-        body { margin: 0; overflow: hidden; background-color: #111; }
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         .info {
             position: absolute;
             bottom: 20px;
             left: 20px;
             color: white;
-            font-family: Arial, sans-serif;
-            background: rgba(0,0,0,0.7);
-            padding: 10px;
-            border-radius: 5px;
+            background: rgba(0,0,0,0.75);
+            padding: 12px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
             pointer-events: none;
             z-index: 100;
+            font-size: 14px;
+            border-left: 4px solid #ffaa00;
         }
         .controls {
             position: absolute;
             top: 20px;
             right: 20px;
             color: white;
-            font-family: Arial, sans-serif;
+            background: rgba(0,0,0,0.85);
+            padding: 15px 20px;
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            font-family: monospace;
+            z-index: 100;
+            min-width: 280px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.2);
+            pointer-events: auto;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .controls h3 {
+            margin: 0 0 8px 0;
+            font-size: 1.1rem;
+            color: #ffaa66;
+        }
+        .controls p {
+            margin: 5px 0;
+            font-size: 0.85rem;
+        }
+        .controls kbd {
+            background: #2c2c2c;
+            border-radius: 4px;
+            padding: 2px 8px;
+            color: #ffcc44;
+            font-weight: bold;
+            display: inline-block;
+            margin-right: 5px;
+            border: 1px solid #555;
+        }
+        .control-group {
+            margin-top: 10px;
+            padding-top: 8px;
+        }
+        .control-group label {
+            font-size: 0.8rem;
+            color: #ddd;
+            display: block;
+            margin-bottom: 5px;
+        }
+        input {
+            width: 100%;
+            cursor: pointer;
+            background: #333;
+            accent-color: #ffaa44;
+        }
+        .status {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
             background: rgba(0,0,0,0.7);
-            padding: 15px;
-            border-radius: 5px;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #0f0;
+            font-family: monospace;
             pointer-events: none;
             z-index: 100;
         }
-        .controls kbd {
+        .file-input {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #444;
+        }
+        .file-input label {
+            display: block;
+            font-size: 0.8rem;
+            color: #ffaa66;
+            margin-bottom: 5px;
+        }
+        .file-input input {
+            font-size: 0.7rem;
             background: #333;
+            color: white;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 5px;
+        }
+        .model-list {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #444;
+            font-size: 0.75rem;
+        }
+        .model-list h4 {
+            margin: 0 0 5px 0;
+            color: #ffaa66;
+            font-size: 0.8rem;
+        }
+        .model-item {
+            background: #2a2a2a;
+            padding: 4px 8px;
+            margin: 3px 0;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .model-item button {
+            background: #aa4444;
+            border: none;
+            color: white;
             border-radius: 3px;
+            cursor: pointer;
+            font-size: 10px;
             padding: 2px 6px;
-            color: #ff0;
+        }
+        .model-item button:hover {
+            background: #ff6666;
+        }
+        .note {
+            font-size: 10px;
+            color: #aaa;
+            margin-top: 8px;
+            text-align: center;
         }
     </style>
 </head>
 <body>
     <div class="controls">
-        <h3>Управление:</h3>
-        <p><kbd>1</kbd> - вращать кубики (индивидуально)</p>
-        <p><kbd>2</kbd> - вращать пьедестал (локально)</p>
-        <p><kbd>3</kbd> - вращать всю сцену (глобально)</p>
-        <p><kbd>Shift + 1/2/3</kbd> - вращение в обратную сторону</p>
+        <h3>Texture Mixing Controls</h3>
+        <p><kbd>1</kbd> / <kbd>4</kbd> — rotate cubes (individual)</p>
+        <p><kbd>2</kbd> / <kbd>5</kbd> — rotate podium (local)</p>
+        <p><kbd>3</kbd> / <kbd>6</kbd> — rotate scene (global)</p>
+        <div class="control-group">
+            <label>Material Texture ↔ Number Texture Mix</label>
+            <input type="range" id="mixFactor" min="0" max="1" step="0.01" value="0.65">
+            <span style="font-size:12px" id="mixValue">Material: 65% | Number: 35%</span>
+        </div>
+        <div class="file-input">
+            <label>Import 3D Model (OBJ / GLTF / GLB)</label>
+            <input type="file" id="fileInput" accept=".obj,.gltf,.glb" multiple>
+            <div class="note">Export from Blender with UV coordinates</div>
+        </div>
+        <div class="model-list" id="modelList">
+            <h4>Loaded Models:</h4>
+            <div id="modelsContainer">No models loaded</div>
+        </div>
+        <p style="font-size:11px; margin-top:8px;">Color × mix(material texture, number texture)<br>Alpha transparency | Import any 3D model</p>
+    </div>
+    <div class="info">
+        Advanced Texturing | Import models from Blender | Color × (Material ⊗ Number)
+    </div>
+    <div class="status" id="statusMsg">
+        Ready. Click "Choose File" to import a 3D model
     </div>
 
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
             }
         }
     </script>
 
     <script type="module">
         import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x111111);
+        scene.background = new THREE.Color(0x0a0a2a);
+        scene.fog = new THREE.FogExp2(0x0a0a2a, 0.02);
 
         const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(4, 3, 6);
-        camera.lookAt(1.5, 1, 0);
+        camera.position.set(5, 3.5, 7);
+        camera.lookAt(2, 1.2, 0);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
         renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.setPixelRatio(window.devicePixelRatio);
         document.body.appendChild(renderer.domElement);
 
-        const light = new THREE.DirectionalLight(0xffffff, 1);
-        light.position.set(2, 5, 3);
-        scene.add(light);
-        scene.add(new THREE.AmbientLight(0x404040));
-
-        // Создаем канвас с текстурами для номеров
-        function createNumberTexture(number, color) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 64;
-            canvas.height = 64;
-            const ctx = canvas.getContext('2d');
-            
-            // Фон (полупрозрачный)
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            // Обводка
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
-            
-            // Номер
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'Bold 48px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(number.toString(), canvas.width/2, canvas.height/2);
-            
-            const texture = new THREE.CanvasTexture(canvas);
-            return texture;
-        }
-
-        const centerMarker = new THREE.Mesh(
-            new THREE.SphereGeometry(0.1, 6),
-            new THREE.MeshBasicMaterial({ color: 0xffffff })
-        );
-        centerMarker.position.y = 0.1;
-        scene.add(centerMarker);
-
-        const podiumGroup = new THREE.Group();
-        podiumGroup.position.set(2, 0, 1.2);
-
-        const s = 0.8;
+        const ambientLight = new THREE.AmbientLight(0x404060, 0.65);
+        scene.add(ambientLight);
         
-        function createCube(color, x, y, z, number) {
-            const geo = new THREE.BoxGeometry(s, s, s);
+        const mainLight = new THREE.DirectionalLight(0xfff5e0, 1.2);
+        mainLight.position.set(3, 5, 2);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 1024;
+        mainLight.shadow.mapSize.height = 1024;
+        scene.add(mainLight);
+        
+        const fillLight = new THREE.PointLight(0x4466cc, 0.4);
+        fillLight.position.set(-2, 2, 3);
+        scene.add(fillLight);
+        
+        const backLight = new THREE.PointLight(0xffaa66, 0.3);
+        backLight.position.set(0, 2, -4);
+        scene.add(backLight);
+        
+        const rimLight = new THREE.PointLight(0xffaa88, 0.5);
+        rimLight.position.set(1, 2.5, -2);
+        scene.add(rimLight);
+        
+        const fillBottom = new THREE.PointLight(0x88aaff, 0.25);
+        fillBottom.position.set(0, -1, 0);
+        scene.add(fillBottom);
+
+        const gridHelper = new THREE.GridHelper(12, 20, 0x88aaff, 0x335588);
+        gridHelper.position.y = -0.6;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.35;
+        scene.add(gridHelper);
+        
+        const groundPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(9, 7),
+            new THREE.ShadowMaterial({ opacity: 0.4, color: 0x000000, transparent: true, side: THREE.DoubleSide })
+        );
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.y = -0.55;
+        groundPlane.receiveShadow = true;
+        scene.add(groundPlane);
+
+        const centerGlow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0xffaa55, emissive: 0x442200, emissiveIntensity: 0.6 })
+        );
+        centerGlow.position.set(2, -0.2, 1.2);
+        scene.add(centerGlow);
+
+        function createMixedMaterial(baseColor, materialTexture, numberTexture, mixRatio = 0.65) {
+            const colorObj = new THREE.Color(baseColor);
             
-            // Материалы для каждой грани
-            const materials = [
-                new THREE.MeshStandardMaterial({ color: color }), // правая
-                new THREE.MeshStandardMaterial({ color: color }), // левая
-                new THREE.MeshStandardMaterial({ color: color }), // верхняя
-                new THREE.MeshStandardMaterial({ color: color }), // нижняя
-                new THREE.MeshStandardMaterial({ color: color }), // передняя
-                new THREE.MeshStandardMaterial({ color: color })  // задняя
-            ];
+            const uniforms = {
+                uColor: { value: colorObj },
+                uMaterialTex: { value: materialTexture },
+                uNumberTex: { value: numberTexture },
+                uMixFactor: { value: mixRatio }
+            };
             
-            // Создаем текстуру с номером
-            const numberTexture = createNumberTexture(number, color);
+            const vertexShader = `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_PointSize = 1.0;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `;
             
-            // Заменяем материал передней грани на материал с текстурой
-            materials[4] = new THREE.MeshStandardMaterial({ 
-                map: numberTexture,
-                color: 0xffffff // белый цвет для правильного отображения текстуры
+            const fragmentShader = `
+                uniform vec3 uColor;
+                uniform sampler2D uMaterialTex;
+                uniform sampler2D uNumberTex;
+                uniform float uMixFactor;
+                varying vec2 vUv;
+                
+                void main() {
+                    vec4 materialSample = texture2D(uMaterialTex, vUv);
+                    vec4 numberSample = texture2D(uNumberTex, vUv);
+                    
+                    float alphaThreshold = 0.1;
+                    vec4 finalTexture;
+                    if (numberSample.a < alphaThreshold) {
+                        finalTexture = materialSample;
+                    } else {
+                        float matWeight = uMixFactor;
+                        float numWeight = 1.0 - uMixFactor;
+                        finalTexture = materialSample * matWeight + numberSample * numWeight;
+                    }
+                    
+                    vec3 tinted = finalTexture.rgb * uColor;
+                    
+                    float finalAlpha = max(materialSample.a, numberSample.a);
+                    if (numberSample.a < alphaThreshold) finalAlpha = materialSample.a;
+                    else finalAlpha = (materialSample.a * uMixFactor + numberSample.a * (1.0 - uMixFactor));
+                    
+                    gl_FragColor = vec4(tinted, finalAlpha);
+                }
+            `;
+            
+            const material = new THREE.ShaderMaterial({
+                uniforms: uniforms,
+                vertexShader: vertexShader,
+                fragmentShader: fragmentShader,
+                transparent: true,
+                side: THREE.DoubleSide,
+                shadowSide: THREE.FrontSide
             });
             
-            const cube = new THREE.Mesh(geo, materials);
+            return material;
+        }
+        
+        function createNumberTextureWithAlpha(number, borderColor = '#ffffff', textColor = '#ffffff') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width * 0.35;
+            
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 8;
+            ctx.stroke();
+            
+            ctx.font = `Bold ${Math.floor(canvas.width * 0.45)}px "Segoe UI", "Arial", system-ui`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = textColor;
+            ctx.shadowColor = 'rgba(0,0,0,0.8)';
+            ctx.shadowBlur = 12;
+            ctx.fillText(number.toString(), centerX, centerY);
+            ctx.shadowBlur = 0;
+            
+            ctx.strokeStyle = '#ffcc66';
+            ctx.lineWidth = 3;
+            ctx.strokeText(number.toString(), centerX, centerY);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(1, 1);
+            return texture;
+        }
+        
+        function createProceduralWoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#c9a87b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < 200; i++) {
+                const y = Math.random() * canvas.height;
+                const thickness = 2 + Math.random() * 6;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y + (Math.random() - 0.5) * 30);
+                ctx.strokeStyle = `rgba(90, 55, 30, ${0.3 + Math.random() * 0.5})`;
+                ctx.lineWidth = thickness;
+                ctx.stroke();
+            }
+            for (let s = 0; s < 35; s++) {
+                ctx.beginPath();
+                ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height, 12 + Math.random() * 20, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(70, 40, 20, 0.7)`;
+                ctx.fill();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1.2, 1.2);
+            return tex;
+        }
+        
+        function createRealisticIceTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            
+            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            grad.addColorStop(0, '#b8e2f2');
+            grad.addColorStop(0.3, '#9fd3e8');
+            grad.addColorStop(0.6, '#7fc5e0');
+            grad.addColorStop(1, '#6ab0cc');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            for (let i = 0; i < 1800; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = 1 + Math.random() * 5;
+                const opacity = 0.15 + Math.random() * 0.45;
+                
+                if (Math.random() > 0.6) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + (Math.random() - 0.5) * 35, y + (Math.random() - 0.5) * 35);
+                    ctx.strokeStyle = `rgba(255, 255, 255, ${opacity * 0.6})`;
+                    ctx.lineWidth = 1.2 + Math.random() * 2;
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${opacity * 0.7})`;
+                    ctx.beginPath();
+                    ctx.arc(x, y, size * 0.7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            
+            for (let i = 0; i < 400; i++) {
+                ctx.beginPath();
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const angle = Math.random() * Math.PI * 2;
+                const length = 15 + Math.random() * 40;
+                const x2 = x + Math.cos(angle) * length;
+                const y2 = y + Math.sin(angle) * length;
+                ctx.moveTo(x, y);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = `rgba(210, 235, 255, ${0.25 + Math.random() * 0.4})`;
+                ctx.lineWidth = 1.5 + Math.random() * 3;
+                ctx.stroke();
+            }
+            
+            for (let i = 0; i < 200; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + Math.random() * 0.4})`;
+                ctx.beginPath();
+                ctx.arc(x, y, 2 + Math.random() * 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = `rgba(180, 220, 250, ${0.3 + Math.random() * 0.5})`;
+                ctx.beginPath();
+                ctx.arc(x - 1 + Math.random() * 2, y - 1 + Math.random() * 2, 1 + Math.random() * 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            for (let i = 0; i < 80; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                ctx.fillStyle = `rgba(100, 150, 180, ${0.2 + Math.random() * 0.3})`;
+                ctx.beginPath();
+                ctx.ellipse(x, y, 10 + Math.random() * 25, 5 + Math.random() * 15, Math.random() * Math.PI, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1.2, 1.2);
+            return tex;
+        }
+        
+        function createProceduralStoneTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#8a7a6a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < 1500; i++) {
+                ctx.fillStyle = `rgba(60, 50, 40, ${0.2 + Math.random() * 0.5})`;
+                ctx.beginPath();
+                ctx.ellipse(Math.random() * canvas.width, Math.random() * canvas.height, 3 + Math.random() * 12, 2 + Math.random() * 10, 0, 0, Math.PI*2);
+                ctx.fill();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1.5, 1.5);
+            return tex;
+        }
+        
+        function createProceduralMetalTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#b0b4aa';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (let i=0;i<300;i++) {
+                ctx.fillStyle = `rgba(80,80,85,${Math.random()*0.5})`;
+                ctx.fillRect(Math.random()*canvas.width, Math.random()*canvas.height, 4, 4);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.repeat.set(2,2);
+            return tex;
+        }
+        
+        const woodTexture = createProceduralWoodTexture();
+        const iceTexture = createRealisticIceTexture();
+        const stoneTexture = createProceduralStoneTexture();
+        const metalTexture = createProceduralMetalTexture();
+        
+        const numTexture1 = createNumberTextureWithAlpha(1, '#ffdd88', '#ffdd99');
+        const numTexture2 = createNumberTextureWithAlpha(2, '#ccccdd', '#e0e0ff');
+        const numTexture3 = createNumberTextureWithAlpha(3, '#cdb38c', '#ffcc99');
+        
+        const goldColor = 0xffaa44;
+        const silverColor = 0xc0d0e0;
+        const bronzeColor = 0xcc8844;
+        
+        const podiumGroup = new THREE.Group();
+        podiumGroup.position.set(2, -0.2, 1.2);
+        
+        let currentMixFactor = 0.65;
+        
+        const mixableObjects = [];
+        const importedModelsGroup = new THREE.Group();
+        
+        function createCustomCube(color, x, y, z, numberTex, materialTex, mixVal) {
+            const mat = createMixedMaterial(color, materialTex, numberTex, mixVal);
+            const geometry = new THREE.BoxGeometry(0.85, 0.85, 0.85);
+            const cube = new THREE.Mesh(geometry, mat);
             cube.position.set(x, y, z);
+            cube.castShadow = true;
+            mixableObjects.push({
+                material: mat,
+                mixFactorUniform: mat.uniforms.uMixFactor
+            });
             return cube;
         }
-
-        const cubes = [];
-
-        // Создаем кубики с номерами (1 - золото, 2 - серебро, 3 - бронза)
-        const gold = createCube(0xffd700, 0, s/2, 0, 1);
-        podiumGroup.add(gold);
-        cubes.push(gold);
         
-        const yellow = createCube(0xffff00, 0, s/2 + s, 0, 1);
-        podiumGroup.add(yellow);
-        cubes.push(yellow);
-
-        const silver = createCube(0xc0c0c0, -1, s/2, 0, 2);
-        podiumGroup.add(silver);
-        cubes.push(silver);
+        const goldCube = createCustomCube(goldColor, 0, 0.45, 0, numTexture1, woodTexture, currentMixFactor);
+        const silverCube = createCustomCube(silverColor, -1.05, 0.45, 0, numTexture2, iceTexture, currentMixFactor);
+        const bronzeCube = createCustomCube(bronzeColor, 1.05, 0.45, 0, numTexture3, stoneTexture, currentMixFactor);
+        const extraCube = createCustomCube(0xaa8866, 0, 1.35, 0, numTexture1, metalTexture, currentMixFactor);
         
-        const bronze = createCube(0xcd7f32, 1, s/2, 0, 3);
-        podiumGroup.add(bronze);
-        cubes.push(bronze);
-
+        podiumGroup.add(goldCube, silverCube, bronzeCube, extraCube);
         scene.add(podiumGroup);
-
+        
+        scene.add(importedModelsGroup);
+        
         const rootGroup = new THREE.Group();
         scene.remove(podiumGroup);
+        scene.remove(importedModelsGroup);
         rootGroup.add(podiumGroup);
+        rootGroup.add(importedModelsGroup);
         scene.add(rootGroup);
-
+        
         let angleInd = 0;
         let angleLoc = 0;
         let angleGlob = 0;
-
+        
+        const mixSlider = document.getElementById('mixFactor');
+        const mixSpan = document.getElementById('mixValue');
+        const statusDiv = document.getElementById('statusMsg');
+        const fileInput = document.getElementById('fileInput');
+        const modelsContainer = document.getElementById('modelsContainer');
+        
+        const loadedModels = [];
+        
+        function updateModelsList() {
+            if (loadedModels.length === 0) {
+                modelsContainer.innerHTML = 'No models loaded';
+                return;
+            }
+            modelsContainer.innerHTML = '';
+            loadedModels.forEach((model, idx) => {
+                const div = document.createElement('div');
+                div.className = 'model-item';
+                div.innerHTML = `
+                    <span>${model.name}</span>
+                    <button onclick="window.removeModel(${idx})">Remove</button>
+                `;
+                modelsContainer.appendChild(div);
+            });
+        }
+        
+        window.removeModel = function(idx) {
+            if (loadedModels[idx]) {
+                importedModelsGroup.remove(loadedModels[idx].object);
+                loadedModels.splice(idx, 1);
+                updateModelsList();
+                statusDiv.innerHTML = `Model removed. ${loadedModels.length} model(s) loaded.`;
+            }
+        };
+        
+        function getRandomPosition() {
+            const positions = [
+                { x: -2.5, z: -1.8 },
+                { x: 3.2, z: 1.5 },
+                { x: -1.2, z: 2.3 },
+                { x: 2.8, z: -0.5 },
+                { x: -3, z: 0.8 },
+                { x: 3.5, z: -1.2 },
+                { x: 0, z: -2.2 },
+                { x: -2, z: -2 },
+                { x: 2, z: 2.5 }
+            ];
+            const usedPositions = loadedModels.map(m => m.position);
+            for (let pos of positions) {
+                let isUsed = false;
+                for (let used of usedPositions) {
+                    if (Math.abs(used.x - pos.x) < 1.2 && Math.abs(used.z - pos.z) < 1.2) {
+                        isUsed = true;
+                        break;
+                    }
+                }
+                if (!isUsed) return pos;
+            }
+            return { x: (Math.random() - 0.5) * 5, z: (Math.random() - 0.5) * 4 };
+        }
+        
+        function importModel(file) {
+            const extension = file.name.split('.').pop().toLowerCase();
+            const url = URL.createObjectURL(file);
+            const modelName = file.name;
+            
+            statusDiv.innerHTML = `Loading ${modelName}...`;
+            
+            const colors = [0xffaa66, 0x66ccff, 0xcc9966, 0x88aaff, 0xdd8866, 0x77aa88];
+            const materialTextures = [woodTexture, iceTexture, stoneTexture, metalTexture];
+            const numberTextures = [numTexture1, numTexture2, numTexture3];
+            
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            const randomMaterialTex = materialTextures[Math.floor(Math.random() * materialTextures.length)];
+            const randomNumberTex = numberTextures[Math.floor(Math.random() * numberTextures.length)];
+            const position = getRandomPosition();
+            
+            const onLoadSuccess = (model) => {
+                const material = createMixedMaterial(randomColor, randomMaterialTex, randomNumberTex, currentMixFactor);
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = material;
+                        child.castShadow = true;
+                        child.receiveShadow = false;
+                    }
+                });
+                
+                model.position.set(position.x, 0, position.z);
+                model.scale.set(0.5, 0.5, 0.5);
+                
+                importedModelsGroup.add(model);
+                
+                loadedModels.push({
+                    name: modelName,
+                    object: model,
+                    position: { x: position.x, z: position.z },
+                    material: material
+                });
+                
+                mixableObjects.push({
+                    material: material,
+                    mixFactorUniform: material.uniforms.uMixFactor
+                });
+                
+                updateModelsList();
+                statusDiv.innerHTML = `Imported: ${modelName} | Total: ${loadedModels.length} model(s)`;
+                URL.revokeObjectURL(url);
+            };
+            
+            const onError = (error) => {
+                statusDiv.innerHTML = `Error loading ${modelName}: ${error.message || error}`;
+                URL.revokeObjectURL(url);
+            };
+            
+            if (extension === 'obj') {
+                const loader = new OBJLoader();
+                loader.load(url, onLoadSuccess, undefined, onError);
+            } else if (extension === 'gltf' || extension === 'glb') {
+                const loader = new GLTFLoader();
+                loader.load(url, (gltf) => onLoadSuccess(gltf.scene), undefined, onError);
+            } else {
+                statusDiv.innerHTML = `Unsupported format: ${extension}. Use OBJ, GLTF, or GLB`;
+                URL.revokeObjectURL(url);
+            }
+        }
+        
+        fileInput.addEventListener('change', (event) => {
+            const files = Array.from(event.target.files);
+            files.forEach(file => importModel(file));
+            fileInput.value = '';
+        });
+        
+        function updateAllMaterials() {
+            const mixVal = parseFloat(mixSlider.value);
+            currentMixFactor = mixVal;
+            mixSpan.innerText = `Material: ${Math.round(mixVal*100)}% | Number: ${Math.round((1-mixVal)*100)}%`;
+            for (let obj of mixableObjects) {
+                if (obj.mixFactorUniform) obj.mixFactorUniform.value = mixVal;
+                if (obj.material) obj.material.needsUpdate = true;
+            }
+        }
+        
+        mixSlider.addEventListener('input', updateAllMaterials);
+        
+        updateAllMaterials();
+        
         window.addEventListener('keydown', (e) => {
-            const step = 0.3;
-            
-            // Проверяем нажат ли Shift для обратного направления
-            const direction = e.shiftKey ? -step : step;
-            
+            const step = 0.32;
             switch(e.key) {
                 case '1':
-                    angleInd += direction;
-                    cubes.forEach(cube => cube.rotation.y = angleInd);
+                    angleInd += step;
+                    goldCube.rotation.y = angleInd;
+                    silverCube.rotation.y = angleInd;
+                    bronzeCube.rotation.y = angleInd;
+                    extraCube.rotation.y = angleInd;
+                    break;
+                case '4':
+                    angleInd -= step;
+                    goldCube.rotation.y = angleInd;
+                    silverCube.rotation.y = angleInd;
+                    bronzeCube.rotation.y = angleInd;
+                    extraCube.rotation.y = angleInd;
                     break;
                 case '2':
-                    angleLoc += direction;
+                    angleLoc += step;
+                    podiumGroup.rotation.y = angleLoc;
+                    break;
+                case '5':
+                    angleLoc -= step;
                     podiumGroup.rotation.y = angleLoc;
                     break;
                 case '3':
-                    angleGlob += direction;
+                    angleGlob += step;
                     rootGroup.rotation.y = angleGlob;
                     break;
+                case '6':
+                    angleGlob -= step;
+                    rootGroup.rotation.y = angleGlob;
+                    break;
+                default: break;
             }
         });
-
+        
+        const starFieldGeometry = new THREE.BufferGeometry();
+        const starCount = 800;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 200;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 80;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 80 - 40;
+        }
+        starFieldGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starFieldMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.6 });
+        const stars = new THREE.Points(starFieldGeometry, starFieldMaterial);
+        scene.add(stars);
+        
         function animate() {
             requestAnimationFrame(animate);
+            stars.rotation.y += 0.0005;
+            stars.rotation.x += 0.0003;
             renderer.render(scene, camera);
         }
         animate();
-
+        
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
+        
+        statusDiv.innerHTML = `Ready. Click "Choose File" to import 3D models (OBJ/GLTF/GLB) from Blender`;
     </script>
 </body>
 </html>
